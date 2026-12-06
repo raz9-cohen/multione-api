@@ -469,3 +469,111 @@ def normalize_weidemann_machine(
     walk(bom_tree)
 
     return normalized
+
+
+def _toro_callout(value):
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+
+    return value
+
+
+def normalize_toro_machine(
+    serial,
+    model,
+    serial_range,
+    drawings,
+):
+    normalized = {
+        "manufacturer": "TORO",
+        "serial_number": serial,
+
+        "model": {
+            "external_id": (
+                str(model.get("id"))
+                if model.get("id") is not None
+                else str(serial_range.get("mybe"))
+            ),
+            "model_number": serial_range.get(
+                "modelNumber"
+            ),
+            "model_name": (
+                model.get("title")
+                or serial_range.get("name")
+            ),
+        },
+
+        "assemblies": [],
+    }
+
+    for drawing in drawings:
+        drawing_url = (
+            drawing.get("largeImageUrl")
+            or drawing.get("imageUrl")
+        )
+
+        assembly = {
+            "external_id": (
+                str(drawing.get("pageId"))
+                if drawing.get("pageId") is not None
+                else None
+            ),
+            "code": None,
+            "name": drawing.get("name"),
+            "description": None,
+
+            "serial_range": {
+                "start": serial_range.get(
+                    "beginningSerialNumber"
+                ),
+                "end": serial_range.get(
+                    "endSerialNumber"
+                ),
+            },
+
+            "drawing": {
+                "url": drawing_url,
+                "url_type": (
+                    "public"
+                    if drawing_url
+                    else None
+                ),
+                "expires_at": None,
+            },
+
+            "parts": [],
+        }
+
+        for part in drawing.get("partDetailsList", []):
+            assembly["parts"].append({
+                "reference_number": _toro_callout(
+                    part.get("annotation")
+                ),
+                "part_number": part.get(
+                    "partNumber"
+                ),
+                "description": part.get(
+                    "description"
+                ),
+                "quantity": part.get("quantity"),
+
+                "manufacturer_data": {
+                    "preferred": None,
+                    "alternative": None,
+                    "disabled": None,
+                    "price": None,
+                    "unit": None,
+                    "note": None,
+                    "info": None,
+                    "coordinates": part.get(
+                        "coordinates"
+                    ),
+                    "zoom_coordinates": part.get(
+                        "zoomCoordinates"
+                    ),
+                },
+            })
+
+        normalized["assemblies"].append(assembly)
+
+    return normalized
